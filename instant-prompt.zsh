@@ -32,8 +32,23 @@
 	PROMPT="$minimal"
 	RPROMPT=''
 
-	# Signal that instant prompt is active for cleanup on first precmd.
-	typeset -g IMPURE_INSTANT_PROMPT_ACTIVE=1
+	# Undo all this on the first prompt, then delete itself.
+	prompt_impure_instant_prompt_cleanup() {
+		unfunction prompt_impure_instant_prompt_cleanup
+		precmd_functions=(${precmd_functions:#prompt_impure_instant_prompt_cleanup})
+		if (( ${IMPURE_IP_FD_1:-0} )) && { true >&${IMPURE_IP_FD_1} } 2>/dev/null; then
+			exec 0<&${IMPURE_IP_FD_0} 1>&${IMPURE_IP_FD_1} 2>&${IMPURE_IP_FD_2} \
+				{IMPURE_IP_FD_0}>&- {IMPURE_IP_FD_1}>&- {IMPURE_IP_FD_2}>&-
+		fi
+		print -rn -- "${terminfo[rc]:-$'\e8'}${terminfo[ed]:-$'\e[J'}"
+		[[ -s ${IMPURE_IP_OUTPUT_FILE:-} ]] && cat "$IMPURE_IP_OUTPUT_FILE" 2>/dev/null
+		rm -f "${IMPURE_IP_OUTPUT_FILE:-}" 2>/dev/null
+		unset IMPURE_IP_FD_0 IMPURE_IP_FD_1 IMPURE_IP_FD_2 IMPURE_IP_OUTPUT_FILE
+	}
+	# precmd runs before precmd_functions, so hooks that prepend (direnv) still get the tty.
+	(( $+functions[precmd] )) || precmd() { unfunction precmd; prompt_impure_instant_prompt_cleanup }
+	# Fallback for users who define their own precmd.
+	precmd_functions=(prompt_impure_instant_prompt_cleanup $precmd_functions)
 
 	# Redirect stdout/stderr during init to prevent output smearing over the prompt.
 	# Stdin goes to /dev/null so nothing reads from the terminal during init.

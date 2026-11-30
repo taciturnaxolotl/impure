@@ -53,7 +53,7 @@ prompt_impure_preexec() {
 	# Cancel our background fetch when the user runs a pull or fetch (or an
 	# alias for one), so the two don't collide.
 	local -H MATCH MBEGIN MEND match mbegin mend
-	if [[ -n $prompt_impure_git_fetch_pattern && $2 =~ (git|hub)\ (.*\ )?($prompt_impure_git_fetch_pattern)(\ .*)?$ ]]; then
+	if [[ -n ${prompt_impure_git_fetch_pattern-} && $2 =~ (git|hub)\ (.*\ )?($prompt_impure_git_fetch_pattern)(\ .*)?$ ]]; then
 		async_flush_jobs 'prompt_impure'
 	fi
 
@@ -119,23 +119,6 @@ prompt_impure_preprompt_render() {
 	typeset -g prompt_impure_last_prompt=$fingerprint
 }
 
-# Undo instant-prompt.zsh: restore the terminal fds, clear the placeholder and
-# replay whatever init printed meanwhile.
-prompt_impure_instant_prompt_cleanup() {
-	(( ${IMPURE_INSTANT_PROMPT_ACTIVE:-0} )) || return 0
-	typeset -g IMPURE_INSTANT_PROMPT_ACTIVE=0
-	if (( ${IMPURE_IP_FD_1:-0} )) && { true >&${IMPURE_IP_FD_1} } 2>/dev/null; then
-		exec 0<&${IMPURE_IP_FD_0} 1>&${IMPURE_IP_FD_1} 2>&${IMPURE_IP_FD_2} \
-			{IMPURE_IP_FD_0}>&- {IMPURE_IP_FD_1}>&- {IMPURE_IP_FD_2}>&-
-	fi
-	zmodload zsh/terminfo 2>/dev/null
-	print -rn -- "${terminfo[rc]:-$'\e8'}${terminfo[ed]:-$'\e[J'}"
-	[[ -s ${IMPURE_IP_OUTPUT_FILE:-} ]] && cat "$IMPURE_IP_OUTPUT_FILE" 2>/dev/null
-	rm -f "${IMPURE_IP_OUTPUT_FILE:-}" 2>/dev/null
-	unset IMPURE_IP_FD_0 IMPURE_IP_FD_1 IMPURE_IP_FD_2 IMPURE_IP_OUTPUT_FILE
-	prompt_impure_reset_prompt
-}
-
 # Put back the full prompt after a transient collapse.
 prompt_impure_restore_prompt() {
 	[[ -n ${prompt_impure_saved_prompt:-} ]] || return 0
@@ -146,8 +129,6 @@ prompt_impure_restore_prompt() {
 
 prompt_impure_precmd() {
 	setopt localoptions noshwordsplit
-
-	prompt_impure_instant_prompt_cleanup
 
 	prompt_impure_check_cmd_exec_time
 	unset prompt_impure_cmd_timestamp
