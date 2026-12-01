@@ -20,13 +20,8 @@
 	fi
 	local minimal="${c_blue}${dir}${c_reset}"$'\n'"${prompt_color}❯${c_reset} "
 
-	# Print with terminal reset + cursor save (p10k-compatible format).
-	zmodload zsh/terminfo 2>/dev/null
-	if (( $+terminfo[sc] )); then
-		print -rn -- "${(%):-%b%k%f%s%u}${terminfo[sc]}${minimal}"
-	else
-		print -rn -- "${(%):-%b%k%f%s%u}${minimal}"
-	fi
+	# Reset attributes, save the cursor (DECSC), draw the placeholder.
+	print -rn -- "${(%):-%b%k%f%s%u}"$'\e7'"${minimal}"
 
 	# Set PROMPT so ZLE's first render matches (no flicker).
 	PROMPT="$minimal"
@@ -40,7 +35,8 @@
 			exec 0<&${IMPURE_IP_FD_0} 1>&${IMPURE_IP_FD_1} 2>&${IMPURE_IP_FD_2} \
 				{IMPURE_IP_FD_0}>&- {IMPURE_IP_FD_1}>&- {IMPURE_IP_FD_2}>&-
 		fi
-		print -rn -- "${terminfo[rc]:-$'\e8'}${terminfo[ed]:-$'\e[J'}"
+		# Restore the cursor (DECRC) and erase the placeholder below it.
+		print -rn -- $'\e8\e[J'
 		[[ -s ${IMPURE_IP_OUTPUT_FILE:-} ]] && cat "$IMPURE_IP_OUTPUT_FILE" 2>/dev/null
 		rm -f "${IMPURE_IP_OUTPUT_FILE:-}" 2>/dev/null
 		unset IMPURE_IP_FD_0 IMPURE_IP_FD_1 IMPURE_IP_FD_2 IMPURE_IP_OUTPUT_FILE
