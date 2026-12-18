@@ -121,6 +121,7 @@ prompt_impure_async_git_fetch() {
 
 	command git -c gc.auto=0 -c fetch.prune=false fetch \
 		--quiet --no-tags --no-prune-tags --recurse-submodules=no \
+		--no-write-fetch-head \
 		$remote &>/dev/null &
 	wait $!
 }
